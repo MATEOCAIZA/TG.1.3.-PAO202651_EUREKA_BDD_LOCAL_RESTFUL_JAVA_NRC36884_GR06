@@ -96,6 +96,7 @@ public class Login extends JFrame {
         boolean ok = controlador.login(usuario, clave);
         if (ok) {
             MenuForm menu = new MenuForm();
+            menu.setJMenuBar(ec.edu.monster.mashup.VentanaMashup.menu(controlador.mashup(), usuario)); // conversión, QR, agencias
             menu.setVisible(true);
             this.dispose();
         } else {

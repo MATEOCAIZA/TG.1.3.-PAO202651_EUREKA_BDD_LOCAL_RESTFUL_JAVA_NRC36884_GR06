@@ -21,7 +21,7 @@ public class LoginActivity extends Activity {
         TextView estado = findViewById(R.id.estado);
 
         ((TextView) findViewById(R.id.nodo)).setText("NODO: " + Servicio.NODO + "   ■ EN LÍNEA");
-        servidor.setText(prefs.getString("host", Servicio.HOST_POR_DEFECTO));
+        servidor.setText(prefs.getString("host_ip", Servicio.HOST_POR_DEFECTO));
 
         findViewById(R.id.ingresar).setOnClickListener(v -> {
             String u = usuario.getText().toString().trim();
@@ -31,7 +31,7 @@ public class LoginActivity extends Activity {
                 return;
             }
             Servicio.host = servidor.getText().toString().trim();
-            prefs.edit().putString("host", Servicio.host).apply();
+            prefs.edit().putString("host_ip", Servicio.host).apply();
 
             Ui.enSegundoPlano(this, estado, () -> Servicio.login(u, c), ok -> {
                 if (!ok) {

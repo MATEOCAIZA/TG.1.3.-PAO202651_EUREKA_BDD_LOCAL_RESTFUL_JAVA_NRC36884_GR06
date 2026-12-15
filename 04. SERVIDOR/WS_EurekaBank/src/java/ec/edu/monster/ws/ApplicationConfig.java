@@ -15,6 +15,7 @@ public class ApplicationConfig extends Application {
         resources.add(
                 ec.edu.monster.ws.CoreBancarioResource.class
         );
+        resources.add(ec.edu.monster.ws.MashupResource.class);
 
         return resources;
     }

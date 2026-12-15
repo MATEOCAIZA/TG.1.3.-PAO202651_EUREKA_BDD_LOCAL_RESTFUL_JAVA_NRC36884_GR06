@@ -21,7 +21,7 @@ final class Servicio {
 
     static final String NODO = "REST · JAVA";
     /** Misma IP de Radmin VPN que usa la web. En el emulador: 10.0.2.2:8080. */
-    static final String HOST_POR_DEFECTO = "26.243.233.245:8080";
+    static final String HOST_POR_DEFECTO = "172.20.10.2:8080";
     private static final String RUTA = "/WS_EurekaBank/webresources/coreBancario";
 
     static String host = HOST_POR_DEFECTO;

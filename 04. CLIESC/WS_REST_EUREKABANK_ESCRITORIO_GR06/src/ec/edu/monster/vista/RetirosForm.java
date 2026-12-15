@@ -34,7 +34,7 @@ public class RetirosForm extends JFrame {
         add(panelCentro, BorderLayout.CENTER);
 
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(20, 20, 20, 20);
+        gbc.insets = new Insets(10, 20, 10, 20);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
         // Campo Cuenta
@@ -45,6 +45,7 @@ public class RetirosForm extends JFrame {
         gbc.gridx = 1;
         txtCuenta = new JTextField(20);
         txtCuenta.setFont(new Font("Arial", Font.PLAIN, 16));
+        txtCuenta.setMinimumSize(txtCuenta.getPreferredSize()); // que el GridBag no la encoja a una rayita
         panelCentro.add(txtCuenta, gbc);
 
         // Campo Valor
@@ -55,6 +56,7 @@ public class RetirosForm extends JFrame {
         gbc.gridx = 1;
         txtValor = new JTextField(20);
         txtValor.setFont(new Font("Arial", Font.PLAIN, 16));
+        txtValor.setMinimumSize(txtValor.getPreferredSize()); // que el GridBag no la encoja a una rayita
         panelCentro.add(txtValor, gbc);
 
         // Campo Código Empleado
@@ -65,6 +67,7 @@ public class RetirosForm extends JFrame {
         gbc.gridx = 1;
         txtCodempleado = new JTextField(20);
         txtCodempleado.setFont(new Font("Arial", Font.PLAIN, 16));
+        txtCodempleado.setMinimumSize(txtCodempleado.getPreferredSize()); // que el GridBag no la encoja a una rayita
         panelCentro.add(txtCodempleado, gbc);
 
         // Botón Retirar

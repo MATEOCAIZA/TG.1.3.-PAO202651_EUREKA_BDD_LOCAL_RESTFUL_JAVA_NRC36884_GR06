@@ -1,5 +1,7 @@
 package ec.edu.monster.controlador;
 
+import ec.edu.monster.mashup.Mashup;
+import ec.edu.monster.mashup.ServicioMashupRest;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -11,8 +13,9 @@ import org.json.JSONObject;
 public class BancoClienteControlador {
 
 
-private final String BASE_URL =
-        "http://localhost:8080/WS_EurekaBank/webresources/coreBancario";
+// -Deureka.url=http://otra-ip:8080/WS_EurekaBank/webresources/coreBancario para usar otro servidor
+private final String BASE_URL = System.getProperty("eureka.url",
+        "http://localhost:8080/WS_EurekaBank/webresources/coreBancario");
 
 public boolean login(String usuario, String clave) {
 
@@ -329,5 +332,8 @@ public String consultarMovimientos(
     }
 }
 
-
+/** Operaciones del mashup (agencias, comercios, pagos QR): /webresources/mashup del mismo servidor. */
+public Mashup.Servicio mashup() {
+    return new ServicioMashupRest(BASE_URL.substring(0, BASE_URL.lastIndexOf('/')));
+}
 }

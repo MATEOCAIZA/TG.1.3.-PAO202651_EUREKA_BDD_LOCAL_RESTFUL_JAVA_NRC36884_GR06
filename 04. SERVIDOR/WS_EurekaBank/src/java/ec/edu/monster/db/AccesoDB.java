@@ -1,83 +1,59 @@
 package ec.edu.monster.db;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Properties;
 
+/**
+ * Conexión a MySQL. Si existe %USERPROFILE%\.eurekabank\eurekabank-mysql.properties (url, user, password)
+ * se usa esa base (AWS RDS, la escribe aws/cargar-version.ps1); si no, la base local de siempre.
+ * La clave de RDS nunca va en el código ni en el WAR.
+ */
 public class AccesoDB {
 
-    private static final String URL =
-        "jdbc:mysql://localhost:3306/eurekabank?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+    private static final String ARCHIVO = "eurekabank-mysql.properties";
 
-    private static final String USER = "root";
+    private static final String URL_LOCAL =
+            "jdbc:mysql://localhost:3306/eurekabank"
+            + "?useSSL=false"
+            + "&allowPublicKeyRetrieval=true"
+            + "&serverTimezone=UTC";
 
-    // Contraseña configurada en tu contenedor de Docker (ej. admin123)
-    private static final String PASS = "hola123";
+    private static final String USER_LOCAL = "root";
+
+    private static final String PASS_LOCAL = "hola123";
 
     public AccesoDB() {
     }
 
-    public static Connection getConnection() throws SQLException {
-
-        Connection cn = null;
-
-        try {
-
-            // Cargar Driver MySQL
-            Class.forName("com.mysql.cj.jdbc.Driver");
-
-            System.out.println("====================================");
-            System.out.println("Intentando conectar a Docker (Local)...");
-            System.out.println("Host: localhost:3306");
-            System.out.println("Base: eurekabank");
-            System.out.println("Usuario: " + USER);
-            System.out.println("====================================");
-
-            cn = DriverManager.getConnection(
-                    URL,
-                    USER,
-                    PASS
-            );
-
-            System.out.println("====================================");
-            System.out.println("CONEXION EXITOSA A DOCKER");
-            System.out.println("====================================");
-
-        } catch (SQLException e) {
-
-            System.out.println("====================================");
-            System.out.println("ERROR SQL");
-            System.out.println("====================================");
-
-            e.printStackTrace();
-
-            throw e;
-
-        } catch (ClassNotFoundException e) {
-
-            System.out.println("====================================");
-            System.out.println("DRIVER MYSQL NO ENCONTRADO");
-            System.out.println("====================================");
-
-            e.printStackTrace();
-
-            throw new SQLException(
-                    "ERROR, no se encuentra el driver MYSQL"
-            );
-
-        } catch (Exception e) {
-
-            System.out.println("====================================");
-            System.out.println("ERROR GENERAL");
-            System.out.println("====================================");
-
-            e.printStackTrace();
-
-            throw new SQLException(
-                    e.getMessage()
-            );
+    private static Properties configuracion() {
+        Properties p = new Properties();
+        File f = new File(System.getProperty("user.home"), ".eurekabank" + File.separator + ARCHIVO);
+        if (f.isFile()) {
+            try (InputStream in = new FileInputStream(f)) {
+                p.load(in);
+            } catch (Exception e) {
+                throw new IllegalStateException("No se pudo leer " + f, e);
+            }
+        } else {
+            p.setProperty("url", URL_LOCAL);
+            p.setProperty("user", USER_LOCAL);
+            p.setProperty("password", PASS_LOCAL);
         }
+        return p;
+    }
 
-        return cn;
+    public static Connection getConnection() throws SQLException {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("ERROR, no se encuentra el driver");
+        }
+        Properties p = configuracion();
+        return DriverManager.getConnection(p.getProperty("url"), p.getProperty("user"), p.getProperty("password"));
     }
 }

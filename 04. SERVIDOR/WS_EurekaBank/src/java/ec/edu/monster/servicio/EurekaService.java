@@ -29,7 +29,9 @@ public class EurekaService {
                 + " m.chr_cuencodigo cuenta, "
                 + " m.int_movinumero nromov, "
                 + " m.dtt_movifecha fecha, "
-                + " t.vch_tipodescripcion tipo, "
+                + " CONCAT(t.vch_tipodescripcion, CASE WHEN m.chr_cuenreferencia IS NULL THEN '' "
+                + " WHEN t.vch_tipoaccion = 'SALIDA' THEN CONCAT(' a ', m.chr_cuenreferencia) "
+                + " ELSE CONCAT(' de ', m.chr_cuenreferencia) END) tipo, "
                 + " t.vch_tipoaccion accion, "
                 + " m.dec_moviimporte importe, "
                 + " m.chr_cuenreferencia referencia "
@@ -73,7 +75,15 @@ public class EurekaService {
         return gson.toJson(movimientos);
     }
 
+    /** Un importe negativo invertiria la operacion y saltaria el control de saldo. */
+    private static void validarImporte(double importe) {
+        if (!(importe >= 0.01) || Double.isInfinite(importe)) {
+            throw new RuntimeException("ERROR, el importe debe ser mayor que cero.");
+        }
+    }
+
     public void registrarDepósito(String cuenta, double importe, String codEmp) {
+        validarImporte(importe);
         Connection cn = null;
         try {
             cn = AccesoDB.getConnection();
@@ -144,6 +154,7 @@ public class EurekaService {
     }
 
     public void registrarRetiro(String cuenta, double importe, String codEmp) {
+        validarImporte(importe);
         Connection cn = null;
         try {
             cn = AccesoDB.getConnection();
@@ -214,6 +225,7 @@ public class EurekaService {
     }
 
     public void registrarTransferencia(String cuentaOrigen, String cuentaDestino, double importe, String codEmp) {
+        validarImporte(importe);
         Connection cn = null;
         try {
             cn = AccesoDB.getConnection();
@@ -250,13 +262,14 @@ public class EurekaService {
             pstm.close();
 
             // CORREGIDO: Movimiento con mayúscula
-            sql = "INSERT INTO Movimiento(chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte) "
-                    + "VALUES (?, ?, SYSDATE(), ?, '009', ?)";
+            sql = "INSERT INTO Movimiento(chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte, chr_cuenreferencia) "
+                    + "VALUES (?, ?, SYSDATE(), ?, '009', ?, ?)";
             pstm = cn.prepareStatement(sql);
             pstm.setString(1, cuentaOrigen);
             pstm.setInt(2, contOrigen);
             pstm.setString(3, codEmp);
             pstm.setDouble(4, importe);
+            pstm.setString(5, cuentaDestino);
             pstm.executeUpdate();
             pstm.close();
 
@@ -287,13 +300,14 @@ public class EurekaService {
             pstm.close();
 
             // CORREGIDO: Movimiento con mayúscula
-            sql = "INSERT INTO Movimiento(chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte) "
-                    + "VALUES (?, ?, SYSDATE(), ?, '008', ?)";
+            sql = "INSERT INTO Movimiento(chr_cuencodigo, int_movinumero, dtt_movifecha, chr_emplcodigo, chr_tipocodigo, dec_moviimporte, chr_cuenreferencia) "
+                    + "VALUES (?, ?, SYSDATE(), ?, '008', ?, ?)";
             pstm = cn.prepareStatement(sql);
             pstm.setString(1, cuentaDestino);
             pstm.setInt(2, contDestino);
             pstm.setString(3, codEmp);
             pstm.setDouble(4, importe);
+            pstm.setString(5, cuentaOrigen);
             pstm.executeUpdate();
             pstm.close();
 

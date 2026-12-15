@@ -10,7 +10,7 @@ import org.json.JSONObject;
 public class BancoClienteControlador {
 
     private final String BASE_URL =
-            "http://26.243.233.245:8080/WS_EurekaBank/webresources/coreBancario";
+            "http://" + System.getProperty("eureka.servidor", "localhost:8080") + "/WS_EurekaBank/webresources/coreBancario";
 
     public boolean login(String usuario, String clave) {
 

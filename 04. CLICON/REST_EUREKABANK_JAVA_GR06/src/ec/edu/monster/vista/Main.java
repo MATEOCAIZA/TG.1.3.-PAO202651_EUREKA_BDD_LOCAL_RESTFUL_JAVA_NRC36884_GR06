@@ -5,6 +5,7 @@
  */
 package ec.edu.monster.vista;
 import ec.edu.monster.controlador.BancoClienteControlador;
+import ec.edu.monster.mashup.ConsolaMashup;
 import java.util.Scanner;
 /**
  *
@@ -56,6 +57,7 @@ public class Main {
             return;
         }
         ok("Bienvenido, " + usuario);
+        ConsolaMashup mashup = new ConsolaMashup(sc, controlador.mashup(), usuario);
 
         int opcion;
         do {
@@ -65,6 +67,7 @@ public class Main {
             opcion("3", "Realizar retiro");
             opcion("4", "Realizar transferencia");
             opcion("5", "Consultar movimientos");
+            ConsolaMashup.imprimirOpciones(6);
             opcion("0", "Salir");
             prompt("Opción");
             opcion = sc.nextInt(); sc.nextLine();
@@ -114,6 +117,9 @@ public class Main {
                     String cuenta5 = sc.nextLine();
                     String movimientos = controlador.consultarMovimientos(cuenta5);
                     System.out.println(movimientos);
+                    break;
+                case 6: case 7: case 8: case 9:
+                    mashup.ejecutar(opcion - 6);
                     break;
                 case 0:
                     ok("Hasta luego.");
