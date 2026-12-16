@@ -104,6 +104,10 @@ Ya dentro, pulse **CONVERSIÓN · PAGO QR · AGENCIAS**. La app pide permiso de 
 
 Si se corta la conexión, use **Reintentar**: el servidor reconoce la operación y no cobra dos veces.
 
+**Cuentas en soles:** se puede pagar con QR (el comercio cobra en dólares y se descuenta lo equivalente en soles) y transferir
+entre soles y dólares. El servidor convierte con la tasa del día de Frankfurter. Necesita la tabla `conversiones_pago`: ejecute otra
+vez `03. BDD/03_Mashup.sql` en su base.
+
 **Reversar un pago:** en *Historial*, busque la cuenta, elija el pago y autorice con usuario y clave de empleado. Solo se puede
 una vez, y el comercio debe tener saldo.
 

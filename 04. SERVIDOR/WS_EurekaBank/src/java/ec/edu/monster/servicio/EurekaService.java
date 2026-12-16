@@ -229,6 +229,7 @@ public class EurekaService {
         Connection cn = null;
         try {
             cn = AccesoDB.getConnection();
+            double recibido = Tasas.entreCuentas(cn, cuentaOrigen, cuentaDestino, importe);
             cn.setAutoCommit(false);
 
             // CORREGIDO: Cuenta con mayúscula
@@ -287,7 +288,7 @@ public class EurekaService {
             rs.close();
             pstm.close();
 
-            saldoDestino += importe;
+            saldoDestino += recibido;
             contDestino++;
             
             // CORREGIDO: Cuenta con mayúscula
@@ -306,7 +307,7 @@ public class EurekaService {
             pstm.setString(1, cuentaDestino);
             pstm.setInt(2, contDestino);
             pstm.setString(3, codEmp);
-            pstm.setDouble(4, importe);
+            pstm.setDouble(4, recibido);
             pstm.setString(5, cuentaOrigen);
             pstm.executeUpdate();
             pstm.close();

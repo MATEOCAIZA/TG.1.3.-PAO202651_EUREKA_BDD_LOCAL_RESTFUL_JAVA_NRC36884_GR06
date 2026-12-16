@@ -5,6 +5,7 @@ import ec.edu.monster.modelo.Agencia;
 import ec.edu.monster.modelo.Comercio;
 import ec.edu.monster.modelo.Pago;
 import ec.edu.monster.modelo.ResultadoPago;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -22,8 +23,9 @@ import java.util.regex.Pattern;
 
 /**
  * Datos del mashup (agencias, comercios, pagos QR) sobre las tablas de EurekaBankMashup/db/01-taller.sql.
- * Sigue las mismas reglas que el mashup web (PagoService): tipos 011-014, solo USD, idempotencia y estados
- * COMPLETADO/REVERSADO, porque REST Java comparte la base con él.
+ * Sigue las mismas reglas que el mashup web (PagoService): tipos 011-014, cobro en USD, idempotencia y estados
+ * COMPLETADO/REVERSADO, porque REST Java comparte la base con él. Además acepta pagar desde una cuenta en soles:
+ * el comercio cobra en dólares y a la cuenta se le descuenta lo equivalente (Tasas, tabla conversiones_pago).
  * Este archivo es idéntico en WS_EUREKA (SOAP) y WS_EurekaBank (REST).
  */
 public class MashupService {
@@ -119,15 +121,8 @@ public class MashupService {
     }
 
     public String monedaCuenta(String cuenta) throws SQLException {
-        try (Connection cn = AccesoDB.getConnection();
-                PreparedStatement ps = cn.prepareStatement("SELECT chr_monecodigo FROM Cuenta WHERE chr_cuencodigo = ?")) {
-            ps.setString(1, cuenta);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) {
-                    return "";
-                }
-                return DOLARES.equals(rs.getString(1)) ? "USD" : "01".equals(rs.getString(1)) ? "PEN" : "";
-            }
+        try (Connection cn = AccesoDB.getConnection()) {
+            return Tasas.moneda(cn, cuenta);
         }
     }
 
@@ -207,6 +202,16 @@ public class MashupService {
             if (token == null) {
                 throw new Rechazo("El código no es un QR de pago EurekaBank.");
             }
+            // La tasa se consulta antes de bloquear las cuentas, para no retenerlas mientras responde internet
+            String moneda = Tasas.moneda(cn, cuentaOrigen);
+            BigDecimal tasa = null;
+            if (!moneda.isEmpty() && !"USD".equals(moneda)) {
+                try {
+                    tasa = Tasas.obtener("USD", moneda);
+                } catch (IOException sinTasa) {
+                    // Se rechaza más abajo: antes hay que ver si este pago ya estaba registrado
+                }
+            }
             cn.setAutoCommit(false);
             long idQr, idEst;
             String receptora;
@@ -248,15 +253,20 @@ public class MashupService {
             if (destino == null || !"ACTIVO".equals(destino.estado)) {
                 throw new Rechazo("La cuenta receptora del comercio no está disponible.");
             }
-            if (!DOLARES.equals(origen.moneda) || !DOLARES.equals(destino.moneda)) {
-                throw new Rechazo("Los pagos QR solo se permiten entre cuentas en dólares (USD).");
+            if (moneda.isEmpty() || !DOLARES.equals(destino.moneda)) {
+                throw new Rechazo("El comercio debe cobrar en una cuenta en dólares, y la de origen ser en dólares o soles.");
             }
-            if (origen.saldo.compareTo(importe) < 0) {
-                throw new Rechazo("Saldo insuficiente.");
+            boolean convierte = !DOLARES.equals(origen.moneda);
+            if (convierte && tasa == null) {
+                throw new Rechazo("No se pudo consultar la tasa de cambio. No se cobró nada; intente de nuevo.");
+            }
+            BigDecimal descuento = convierte ? Tasas.convertir(importe, tasa) : importe;
+            if (origen.saldo.compareTo(descuento) < 0) {
+                throw new Rechazo("Saldo insuficiente." + (convierte ? " Se necesitan " + descuento + " " + moneda + "." : ""));
             }
             String referencia = "PAG-" + new SimpleDateFormat("yyyyMMdd").format(new Date()) + "-"
                     + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-            asentar(cn, cuentaOrigen, origen, "011", importe, true, receptora);
+            asentar(cn, cuentaOrigen, origen, "011", descuento, true, receptora);
             asentar(cn, receptora, destino, "012", importe, false, cuentaOrigen);
             try (PreparedStatement ps = cn.prepareStatement("INSERT INTO pagos (referencia, id_cliente, id_cuenta_origen, "
                     + "id_establecimiento, id_qr, importe, moneda, estado, clave_idempotencia, fecha_pago) "
@@ -270,9 +280,21 @@ public class MashupService {
                 ps.setString(7, clave);
                 ps.executeUpdate();
             }
-            auditar(cn, canal, "PAGO_QR", referencia + " USD " + importe);
+            String cambio = "";
+            if (convierte) {
+                try (PreparedStatement ps = cn.prepareStatement("INSERT INTO conversiones_pago (id_pago, importe_origen, "
+                        + "moneda_origen, tasa) SELECT id_pago, ?, ?, ? FROM pagos WHERE referencia = ?")) {
+                    ps.setBigDecimal(1, descuento);
+                    ps.setString(2, moneda);
+                    ps.setBigDecimal(3, tasa);
+                    ps.setString(4, referencia);
+                    ps.executeUpdate();
+                }
+                cambio = " Se descontaron " + descuento + " " + moneda + " (1 USD = " + tasa.toPlainString() + " " + moneda + ").";
+            }
+            auditar(cn, canal, "PAGO_QR", referencia + " USD " + importe + cambio);
             cn.commit();
-            return new ResultadoPago(true, "Pago realizado.", referencia, origen.saldo.doubleValue());
+            return new ResultadoPago(true, "Pago realizado." + cambio, referencia, origen.saldo.doubleValue());
         } catch (Rechazo r) {
             deshacer(cn);
             return ResultadoPago.error(r.getMessage());
@@ -340,8 +362,22 @@ public class MashupService {
             if (comercio.saldo.compareTo(importe) < 0) {
                 throw new Rechazo("El comercio no tiene saldo suficiente para el reverso.");
             }
+            BigDecimal devuelto = importe;
+            if (!DOLARES.equals(cliente.moneda)) {
+                // Se devuelve exactamente lo descontado, aunque la tasa haya cambiado
+                try (PreparedStatement ps = cn.prepareStatement("SELECT c.importe_origen FROM conversiones_pago c "
+                        + "JOIN pagos p ON p.id_pago = c.id_pago WHERE p.referencia = ?")) {
+                    ps.setString(1, referencia);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new Rechazo("No se encontró la conversión de este pago.");
+                        }
+                        devuelto = rs.getBigDecimal(1);
+                    }
+                }
+            }
             asentar(cn, receptora, comercio, "013", importe, true, origenCta);
-            asentar(cn, origenCta, cliente, "014", importe, false, receptora);
+            asentar(cn, origenCta, cliente, "014", devuelto, false, receptora);
             try (PreparedStatement ps = cn.prepareStatement("UPDATE pagos SET estado = 'REVERSADO' WHERE referencia = ?")) {
                 ps.setString(1, referencia);
                 ps.executeUpdate();

@@ -173,7 +173,7 @@
   <% } %>
 
 <% } else if (request.getAttribute("json") != null) { %>
-  <iframe id="mapa" src="mapa.html" title="Mapa de agencias" allow="geolocation"></iframe>
+  <iframe id="mapa" src="mapa.html?v=2" title="Mapa de agencias" allow="geolocation"></iframe>
   <script>
     document.getElementById('mapa').onload = function () {
       this.contentWindow.fijarNodo('<%= h(nodo) %>');

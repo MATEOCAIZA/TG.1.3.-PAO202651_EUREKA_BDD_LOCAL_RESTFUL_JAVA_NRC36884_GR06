@@ -54,6 +54,15 @@ CREATE TABLE IF NOT EXISTS pagos (
     CONSTRAINT chk_pago_importe CHECK (importe > 0)
 ) ENGINE = INNODB;
 
+-- Pagos hechos desde una cuenta que no está en dólares: cuánto se descontó y con qué tasa (para el reverso)
+CREATE TABLE IF NOT EXISTS conversiones_pago (
+    id_pago         BIGINT PRIMARY KEY,
+    importe_origen  DECIMAL(12,2) NOT NULL,
+    moneda_origen   CHAR(3) NOT NULL,
+    tasa            DECIMAL(18,8) NOT NULL,
+    CONSTRAINT fk_conversion_pago FOREIGN KEY (id_pago) REFERENCES pagos (id_pago)
+) ENGINE = INNODB;
+
 CREATE TABLE IF NOT EXISTS auditoria (
     id_auditoria  BIGINT AUTO_INCREMENT PRIMARY KEY,
     usuario       VARCHAR(30) NOT NULL,
