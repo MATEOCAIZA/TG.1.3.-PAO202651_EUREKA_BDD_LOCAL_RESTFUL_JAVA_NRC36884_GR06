@@ -45,7 +45,7 @@ public final class ConsolaMashup {
 
     /** Opciones que el menú principal agrega a continuación de las suyas. */
     public static void imprimirOpciones(int primera) {
-        String[] textos = {"Convertir saldo a otras monedas (Frankfurter)", "Pagar con código QR",
+        String[] textos = {"Conversión de monedas (Frankfurter)", "Pagar con código QR",
             "Historial y reverso de pagos QR", "Agencias cercanas y ruta (OSRM)"};
         for (int i = 0; i < textos.length; i++) {
             System.out.println("  " + NARANJA + "[" + (primera + i) + "]" + RESET + " " + textos[i]);
@@ -68,7 +68,23 @@ public final class ConsolaMashup {
     }
 
     void convertir() throws Exception {
-        titulo("Convertir saldo");
+        titulo("Conversión de monedas");
+        linea("[1] Convertir un monto   [2] Convertir el saldo de una cuenta");
+        String op = pedir("Opción");
+        if (op.equals("1")) convertirMonto();
+        else if (op.equals("2")) convertirSaldo();
+        else error("Opción inválida.");
+    }
+
+    private void convertirMonto() throws Exception {
+        linea(String.join(", ", MashupApis.DIVISAS));
+        String monto = pedir("Monto (ej. 10,50)");
+        String origen = pedir("De (ej. USD)");
+        String destino = pedir("A (ej. EUR)");
+        ok(MashupApis.convertir(Locale.ROOT, monto, origen, destino).replace("\n", "\n    "));
+    }
+
+    private void convertirSaldo() throws Exception {
         String cuenta = pedir("Cuenta");
         String moneda = servicio.moneda(cuenta);
         if (moneda.isEmpty()) {

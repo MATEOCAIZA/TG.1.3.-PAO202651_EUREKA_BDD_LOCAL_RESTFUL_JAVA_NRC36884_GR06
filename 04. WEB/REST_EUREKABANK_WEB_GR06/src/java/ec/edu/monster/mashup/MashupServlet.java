@@ -76,6 +76,10 @@ public class MashupServlet extends HttpServlet {
     }
 
     private void conversion(HttpServletRequest req, Mashup.Servicio servicio) throws Exception {
+        if (!param(req, "monto").isEmpty()) {
+            req.setAttribute("convertido", MashupApis.convertir(java.util.Locale.getDefault(), param(req, "monto"), param(req, "de"), param(req, "a")).split("\n"));
+            return;
+        }
         String cuenta = param(req, "cuenta");
         if (cuenta.isEmpty()) return;
         String moneda = servicio.moneda(cuenta);

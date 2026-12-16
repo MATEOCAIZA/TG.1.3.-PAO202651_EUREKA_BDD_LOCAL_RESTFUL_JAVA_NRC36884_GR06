@@ -9,6 +9,7 @@ import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeWriter;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -34,6 +35,7 @@ import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -250,7 +252,7 @@ public class VentanaMashup extends JFrame {
         JPanel arriba = panel(new FlowLayout(FlowLayout.LEFT));
         JTextField cuenta = campo(10);
         JButton convertir = boton("Convertir");
-        arriba.add(etiqueta("Cuenta:"));
+        arriba.add(etiqueta("Saldo de la cuenta:"));
         arriba.add(cuenta);
         arriba.add(convertir);
         JLabel saldo = etiqueta(" ");
@@ -259,6 +261,28 @@ public class VentanaMashup extends JFrame {
         arriba.add(saldo);
         DefaultTableModel m = modelo("Moneda", "Saldo convertido", "Tasa");
         JLabel estado = estado();
+
+        JPanel libre = panel(new FlowLayout(FlowLayout.LEFT));
+        JTextField monto = campo(9);
+        JComboBox<String> de = new JComboBox<>(MashupApis.DIVISAS), a = new JComboBox<>(MashupApis.DIVISAS);
+        a.setSelectedIndex(1);
+        JButton convertirMonto = boton("Convertir"), invertir = boton("Invertir");
+        JLabel resultado = etiqueta(" ");
+        resultado.setFont(LETRA.deriveFont(Font.BOLD, 18f));
+        resultado.setForeground(TURQUESA);
+        for (Component c : new Component[]{etiqueta("Monto:"), monto, etiqueta("De:"), de, etiqueta("A:"), a, convertirMonto, invertir}) libre.add(c);
+        convertirMonto.addActionListener(e -> {
+            String v = monto.getText(), o = (String) de.getSelectedItem(), d = (String) a.getSelectedItem();
+            resultado.setText(" ");
+            fondo(estado, () -> MashupApis.convertir(Locale.ROOT, v, o, d), r -> resultado.setText(r.replace("\n", "     ")));
+        });
+        invertir.addActionListener(e -> {
+            int i = de.getSelectedIndex();
+            de.setSelectedIndex(a.getSelectedIndex());
+            a.setSelectedIndex(i);
+            resultado.setText(" ");
+            if (!monto.getText().trim().isEmpty()) convertirMonto.doClick();
+        });
         convertir.addActionListener(e -> fondo(estado, () -> {
             String moneda = servicio.moneda(cuenta.getText().trim());
             if (moneda.isEmpty()) throw new Exception("La cuenta no existe.");
@@ -286,7 +310,13 @@ public class VentanaMashup extends JFrame {
             if ((Boolean) r[2]) mensaje(estado, false, "Algunas tasas son las últimas conocidas: Frankfurter no respondió.");
             else mensaje(estado, true, "Tasas de referencia de Frankfurter (BCE).");
         }));
-        p.add(arriba, BorderLayout.NORTH);
+        JPanel filas = panel(new GridLayout(3, 1));
+        JPanel filaResultado = panel(new FlowLayout(FlowLayout.LEFT));
+        filaResultado.add(resultado);
+        filas.add(libre);
+        filas.add(filaResultado);
+        filas.add(arriba);
+        p.add(filas, BorderLayout.NORTH);
         p.add(desplazable(tabla(m)), BorderLayout.CENTER);
         p.add(estado, BorderLayout.SOUTH);
         return p;

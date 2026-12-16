@@ -1,7 +1,17 @@
-<%@ page contentType="text/html;charset=UTF-8" language="java" import="ec.edu.monster.mashup.Mashup, java.util.List" %>
+<%@ page contentType="text/html;charset=UTF-8" language="java" import="ec.edu.monster.mashup.Mashup, ec.edu.monster.mashup.MashupApis, java.util.List" %>
 <%!
     static String h(Object o) {
         return o == null ? "" : o.toString().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+    }
+%>
+<%!
+    static String opciones(String elegida) {
+        StringBuilder b = new StringBuilder();
+        for (String d : MashupApis.DIVISAS) {
+            String c = d.substring(0, 3);
+            b.append("<option value=\"").append(c).append(c.equals(elegida) ? "\" selected>" : "\">").append(h(d)).append("</option>");
+        }
+        return b.toString();
     }
 %>
 <%
@@ -29,7 +39,7 @@
   main { max-width:1000px; margin:0 auto; padding:18px; }
   .caja { background:#142c55; border:1px solid #5b4fc4; border-radius:8px; padding:14px; margin-bottom:14px; overflow-x:auto; }
   h2 { color:#71d8e7; margin:0 0 10px; font-size:19px; }
-  input, textarea { background:#1d203b; color:#71d8e7; border:1px solid #5b4fc4; border-radius:4px; padding:7px; font-family:Consolas, monospace; max-width:100%; }
+  input, textarea, select { background:#1d203b; color:#71d8e7; border:1px solid #5b4fc4; border-radius:4px; padding:7px; font-family:Consolas, monospace; max-width:100%; }
   textarea { width:100%; }
   button { background:#4092b9; color:#fff; border:1px solid #71d8e7; border-radius:5px; padding:7px 16px; font-weight:700; cursor:pointer; margin:4px 4px 4px 0; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
@@ -53,7 +63,16 @@
 <% if (request.getAttribute("error") != null) { %><p class="error">■ <%= h(request.getAttribute("error")) %></p><% } %>
 
 <% if (p.equals("conversion")) { %>
-  <div class="caja"><h2>Convertir saldo (Frankfurter)</h2>
+  <div class="caja"><h2>Convertir un monto (Frankfurter)</h2>
+    <form method="get" action="mashup"><input type="hidden" name="p" value="conversion">
+      <label>Monto: <input name="monto" required maxlength="12" inputmode="decimal" placeholder="10,50" value="<%= h(request.getParameter("monto")) %>"></label>
+      <label>De: <select name="de"><%= opciones(request.getParameter("de") == null ? "USD" : request.getParameter("de")) %></select></label>
+      <label>A: <select name="a"><%= opciones(request.getParameter("a") == null ? "EUR" : request.getParameter("a")) %></select></label>
+      <button>Convertir</button> <button type="button" onclick="var f=this.form,x=f.de.value;f.de.value=f.a.value;f.a.value=x;if(f.monto.value)f.submit()">⇄ Invertir</button></form>
+    <% String[] convertido = (String[]) request.getAttribute("convertido"); if (convertido != null) { %>
+    <h2><%= h(convertido[0]) %></h2><p class="nota"><%= h(convertido[1]) %> · Tasa de referencia de Frankfurter (BCE).</p><% } %>
+  </div>
+  <div class="caja"><h2>Convertir el saldo de una cuenta</h2>
     <form method="get" action="mashup"><input type="hidden" name="p" value="conversion">
       Cuenta: <input name="cuenta" required maxlength="10" value="<%= h(request.getParameter("cuenta")) %>"> <button>Convertir</button></form>
   </div>

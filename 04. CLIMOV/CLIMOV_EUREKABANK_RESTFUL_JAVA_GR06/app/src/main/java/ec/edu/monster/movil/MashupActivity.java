@@ -13,12 +13,14 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -26,6 +28,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.WriterException;
@@ -191,6 +194,27 @@ public class MashupActivity extends Activity {
         return e;
     }
 
+    private Spinner monedas(LinearLayout padre, String etiqueta, int elegida) {
+        padre.addView(texto(etiqueta, 13, TEXTO));
+        Spinner s = new Spinner(this);
+        ArrayAdapter<String> a = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, MashupApis.DIVISAS) {
+            @Override public View getView(int i, View v, ViewGroup g) {
+                TextView t = (TextView) super.getView(i, v, g);
+                t.setTextColor(TURQUESA);
+                return t;
+            }
+        };
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setAdapter(a);
+        s.setSelection(elegida);
+        s.setBackground(caja(CAMPO, VIOLETA));
+        s.setContentDescription(etiqueta);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(44));
+        p.setMargins(0, dp(3), 0, dp(8));
+        padre.addView(s, p);
+        return s;
+    }
+
     private Button boton(String t, View.OnClickListener alPulsar) {
         Button b = new Button(this);
         b.setText(t);
@@ -241,8 +265,25 @@ public class MashupActivity extends Activity {
     // ── Conversión ──────────────────────────────────────────────────────
 
     private void conversion() {
-        LinearLayout p = pagina(), form = tarjeta(p), lista = tarjeta(p);
-        EditText cuenta = campo(form, "Cuenta", InputType.TYPE_CLASS_NUMBER);
+        LinearLayout p = pagina(), libre = tarjeta(p), form = tarjeta(p), lista = tarjeta(p);
+        EditText monto = campo(libre, "Monto (ej. 10,50)", InputType.TYPE_CLASS_PHONE); // teclado con coma y punto
+        Spinner de = monedas(libre, "De", 0), a = monedas(libre, "A", 1);
+        TextView resultado = texto("", 20, TURQUESA);
+        Button convertirMonto = boton("Convertir monto", v -> {
+            String m = monto.getText().toString(), o = (String) de.getSelectedItem(), d = (String) a.getSelectedItem();
+            resultado.setText("");
+            fondo(() -> MashupApis.convertir(Locale.getDefault(), m, o, d), resultado::setText);
+        });
+        agregar(libre, convertirMonto);
+        agregar(libre, boton("⇄ Invertir monedas", v -> {
+            int i = de.getSelectedItemPosition();
+            de.setSelection(a.getSelectedItemPosition());
+            a.setSelection(i);
+            resultado.setText("");
+            if (monto.length() > 0) convertirMonto.performClick();
+        }));
+        agregar(libre, resultado);
+        EditText cuenta = campo(form, "o el saldo de una cuenta", InputType.TYPE_CLASS_NUMBER);
         agregar(form, boton("Convertir saldo", v -> {
             String c = cuenta.getText().toString().trim();
             fondo(() -> convertir(c), lineas -> {

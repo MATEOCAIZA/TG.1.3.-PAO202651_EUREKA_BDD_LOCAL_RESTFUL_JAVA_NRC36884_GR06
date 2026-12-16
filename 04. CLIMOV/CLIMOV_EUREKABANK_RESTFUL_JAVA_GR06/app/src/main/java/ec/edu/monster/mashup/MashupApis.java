@@ -23,6 +23,9 @@ import java.util.Map;
 public final class MashupApis {
 
     public static final String[] MONEDAS = {"EUR", "PEN", "COP", "MXN", "GBP", "JPY"};
+    /** Para convertir un monto: las tres primeras letras son el código. */
+    public static final String[] DIVISAS = {"USD · Dólar", "EUR · Euro", "PEN · Sol peruano", "COP · Peso colombiano",
+        "MXN · Peso mexicano", "GBP · Libra esterlina", "JPY · Yen"};
     private static final String FRANKFURTER = "https://api.frankfurter.dev/v2/rate/";
     private static final String OSRM = "https://router.project-osrm.org/route/v1/driving/";
     private static final String VALHALLA = "https://valhalla1.openstreetmap.de/route?json=";
@@ -78,6 +81,25 @@ public final class MashupApis {
             }
             throw new IOException("No se pudo obtener la tasa " + clave + " de Frankfurter", e);
         }
+    }
+
+    /** Código de una moneda escrita por el usuario o elegida de DIVISAS ("eur", "EUR · Euro"). */
+    private static String divisa(String texto) {
+        String t = texto == null ? "" : texto.trim().toUpperCase(Locale.ROOT);
+        for (String d : DIVISAS) {
+            if (t.equals(d.substring(0, 3)) || t.equals(d.toUpperCase(Locale.ROOT))) return d.substring(0, 3);
+        }
+        throw new IllegalArgumentException("Moneda no disponible. Use USD, EUR, PEN, COP, MXN, GBP o JPY.");
+    }
+
+    /** Convierte un monto sin cuenta: "50.00 USD = 46.51 EUR" y, en la segunda línea, la tasa con su fecha. */
+    public static String convertir(Locale formato, String monto, String origen, String destino) throws IOException {
+        double m = leerImporte(monto);
+        String o = divisa(origen), d = divisa(destino);
+        Tasa t = tasa(o, d);
+        return String.format(formato, "%,.2f %s = %,.2f %s", m, o, m * t.valor, d)
+                + String.format(Locale.ROOT, t.valor < 0.01 ? "\n1 %s = %.8f %s" : "\n1 %s = %.5f %s", o, t.valor, d)
+                + (t.fecha.isEmpty() ? "" : "  (" + t.fecha + ")") + (t.deRespaldo ? "  última tasa conocida" : "");
     }
 
     /**
