@@ -312,6 +312,7 @@ public class EurekaService {
             pstm.executeUpdate();
             pstm.close();
 
+            Tasas.registrar(cn, codEmp, cuentaOrigen, cuentaDestino, importe, recibido);
             cn.commit();
         } catch (SQLException e) {
             try {

@@ -78,6 +78,22 @@ final class Tasas {
         }
     }
 
+    /** Deja en auditoria el cambio de divisa de una transferencia, dentro de su misma transacción. */
+    static void registrar(Connection cn, String empleado, String origen, String destino, double enviado, double recibido)
+            throws SQLException {
+        String de = moneda(cn, origen), a = moneda(cn, destino);
+        if (de.equals(a)) {
+            return;
+        }
+        try (PreparedStatement ps = cn.prepareStatement(
+                "INSERT INTO auditoria (usuario, accion, detalle) VALUES (?, 'CAMBIO_DIVISA', ?)")) {
+            ps.setString(1, empleado);
+            ps.setString(2, String.format(java.util.Locale.ROOT, "Transferencia %s a %s: %.2f %s = %.2f %s",
+                    origen, destino, enviado, de, recibido, a));
+            ps.executeUpdate();
+        }
+    }
+
     /** Lo que recibe la cuenta destino al transferir un importe en la moneda de la cuenta origen. */
     static double entreCuentas(Connection cn, String origen, String destino, double importe) throws SQLException {
         String de = moneda(cn, origen), a = moneda(cn, destino);
