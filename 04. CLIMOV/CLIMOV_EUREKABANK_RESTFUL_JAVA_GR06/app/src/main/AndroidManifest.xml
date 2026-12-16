@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Mashup: GPS para la ruta a la agencia. El permiso de cámara lo declara la librería del lector QR -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- usesCleartextTraffic: el servidor es http (sin TLS), igual que los otros clientes -->
     <application
@@ -19,5 +24,10 @@
         </activity>
 
         <activity android:name=".OperacionesActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".MashupActivity" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <!-- El lector QR viene fijo en horizontal: que siga la orientación del teléfono -->
+        <activity android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="fullSensor" tools:replace="screenOrientation" />
     </application>
 </manifest>

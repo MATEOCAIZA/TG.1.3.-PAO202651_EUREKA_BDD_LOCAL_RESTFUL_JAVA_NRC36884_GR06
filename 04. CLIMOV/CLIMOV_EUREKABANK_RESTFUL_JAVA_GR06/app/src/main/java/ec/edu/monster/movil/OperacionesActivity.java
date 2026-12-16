@@ -26,6 +26,9 @@ public class OperacionesActivity extends Activity {
 
         findViewById(R.id.salir).setOnClickListener(v -> finish());
 
+        findViewById(R.id.mashup).setOnClickListener(v -> startActivity(
+                new android.content.Intent(this, MashupActivity.class).putExtra("usuario", getIntent().getStringExtra("usuario"))));
+
         findViewById(R.id.saldo).setOnClickListener(v -> {
             String c = cuenta();
             if (c == null) return;

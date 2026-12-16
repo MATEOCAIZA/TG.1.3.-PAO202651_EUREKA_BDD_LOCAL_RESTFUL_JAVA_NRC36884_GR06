@@ -515,7 +515,9 @@ public class VentanaMashup extends JFrame {
         JButton ordenar = boton("Ordenar por cercanía"), ruta = boton("Ver ruta"), mapa = boton("Ver mapa");
         arriba.add(etiqueta("Mi ubicación  lat:")); arriba.add(lat);
         arriba.add(etiqueta("lon:")); arriba.add(lon);
-        arriba.add(ordenar); arriba.add(ruta); arriba.add(mapa);
+        final javax.swing.JComboBox<String> tipoRuta = new javax.swing.JComboBox<>(new String[]{"Más rápida", "Normal", "Más corta"});
+        tipoRuta.setFont(LETRA);
+        arriba.add(ordenar); arriba.add(tipoRuta); arriba.add(ruta); arriba.add(mapa);
         DefaultTableModel m = modelo("Agencia", "Km", "Dirección", "Horario", "Teléfono");
         JTable t = tabla(m);
         JTextArea pasos = texto();
@@ -548,17 +550,26 @@ public class VentanaMashup extends JFrame {
             int f = t.getSelectedRow();
             if (f < 0) { mensaje(estado, false, "Seleccione una agencia."); return; }
             Mashup.Agencia a = lista.get(f);
-            fondo(estado, () -> MashupApis.ruta(origen[0], origen[1], a.latitud, a.longitud), r -> {
+            String tipo = (String) tipoRuta.getSelectedItem();
+            fondo(estado, () -> MashupApis.rutas(origen[0], origen[1], a.latitud, a.longitud), rutas -> {
+                MashupApis.Ruta primera = rutas.values().iterator().next();
                 StringBuilder b = new StringBuilder("Ruta a " + a.nombre + "\n");
-                if (!r.exacta) b.append(String.format(Locale.ROOT, "El servicio de rutas no respondió. Distancia en línea recta: %.1f km", r.distanciaKm));
-                else {
-                    b.append(String.format(Locale.ROOT, "%.1f km · %.0f min en auto\n\n", r.distanciaKm, r.minutos));
-                    for (int i = 0; i < r.pasos.size(); i++) b.append(i + 1).append(". ").append(r.pasos.get(i)).append('\n');
+                if (!primera.exacta) {
+                    b.append(String.format(Locale.ROOT, "El servicio de rutas no respondió. Distancia en línea recta: %.1f km", primera.distanciaKm));
+                } else {
+                    for (java.util.Map.Entry<String, MashupApis.Ruta> x : rutas.entrySet()) {
+                        b.append(String.format(Locale.ROOT, "%s %-11s %6.1f km · %.0f min en auto\n", x.getKey().equals(tipo) ? "►" : " ",
+                                x.getKey(), x.getValue().distanciaKm, x.getValue().minutos));
+                    }
+                    MashupApis.Ruta r = rutas.get(tipo);
+                    if (r == null) b.append("\nNo se pudo calcular la ruta ").append(tipo.toLowerCase()).append("; intente de nuevo.");
+                    else for (int i = 0; i < r.pasos.size(); i++) b.append(i == 0 ? "\n" : "").append(i + 1).append(". ").append(r.pasos.get(i)).append('\n');
                 }
                 pasos.setText(b.toString());
                 pasos.setCaretPosition(0);
             });
         });
+        tipoRuta.addActionListener(e -> { if (t.getSelectedRow() >= 0) ruta.doClick(); });
         mapa.addActionListener(e -> {
             int f = t.getSelectedRow();
             try {

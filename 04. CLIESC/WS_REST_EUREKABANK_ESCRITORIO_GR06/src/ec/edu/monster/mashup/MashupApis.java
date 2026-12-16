@@ -25,6 +25,7 @@ public final class MashupApis {
     public static final String[] MONEDAS = {"EUR", "PEN", "COP", "MXN", "GBP", "JPY"};
     private static final String FRANKFURTER = "https://api.frankfurter.dev/v2/rate/";
     private static final String OSRM = "https://router.project-osrm.org/route/v1/driving/";
+    private static final String VALHALLA = "https://valhalla1.openstreetmap.de/route?json=";
     private static final long VIGENCIA_MS = 10 * 60 * 1000;
     private static final Map<String, Tasa> CACHE = new HashMap<>();
 
@@ -77,6 +78,63 @@ public final class MashupApis {
             }
             throw new IOException("No se pudo obtener la tasa " + clave + " de Frankfurter", e);
         }
+    }
+
+    /**
+     * Rutas en auto por tipo, en este orden: "Más rápida", "Normal" y "Más corta". Valhalla calcula la normal (la
+     * recomendada), sus alternativas y la más corta; la más rápida es la de menor tiempo de todas. Si no responde queda
+     * OSRM, que solo da la más rápida. No se devuelve un tipo que no se pudo calcular.
+     */
+    public static Map<String, Ruta> rutas(double lat1, double lon1, double lat2, double lon2) {
+        Map<String, Ruta> r = new LinkedHashMap<>();
+        List<Ruta> todas;
+        try {
+            todas = valhalla(lat1, lon1, lat2, lon2, false);
+        } catch (IOException | RuntimeException e) {
+            r.put("Más rápida", ruta(lat1, lon1, lat2, lon2));
+            return r;
+        }
+        Ruta normal = todas.get(0);
+        boolean hayCorta = true;
+        try {
+            todas.addAll(valhalla(lat1, lon1, lat2, lon2, true));
+        } catch (IOException | RuntimeException e) {
+            hayCorta = false;
+        }
+        Ruta rapida = normal, corta = normal;
+        for (Ruta x : todas) {
+            if (x.minutos < rapida.minutos) rapida = x;
+            if (x.distanciaKm < corta.distanciaKm) corta = x;
+        }
+        r.put("Más rápida", rapida);
+        r.put("Normal", normal);
+        if (hayCorta) r.put("Más corta", corta);
+        return r;
+    }
+
+    private static List<Ruta> valhalla(double lat1, double lon1, double lat2, double lon2, boolean corta) throws IOException {
+        String pedido = String.format(Locale.ROOT, "{\"locations\":[{\"lat\":%.6f,\"lon\":%.6f},{\"lat\":%.6f,\"lon\":%.6f}],"
+                + "\"costing\":\"auto\",\"language\":\"es-ES\",\"units\":\"kilometers\",%s}", lat1, lon1, lat2, lon2,
+                corta ? "\"costing_options\":{\"auto\":{\"shortest\":true}}" : "\"alternates\":2");
+        Map<?, ?> d = (Map<?, ?>) json(get(VALHALLA + java.net.URLEncoder.encode(pedido, "UTF-8")));
+        List<Ruta> l = new ArrayList<>();
+        l.add(viaje((Map<?, ?>) d.get("trip")));
+        if (d.get("alternates") != null) {
+            for (Object a : (List<?>) d.get("alternates")) l.add(viaje((Map<?, ?>) ((Map<?, ?>) a).get("trip")));
+        }
+        return l;
+    }
+
+    private static Ruta viaje(Map<?, ?> v) {
+        Map<?, ?> total = (Map<?, ?>) v.get("summary");
+        List<String> pasos = new ArrayList<>();
+        for (Object o : (List<?>) ((Map<?, ?>) ((List<?>) v.get("legs")).get(0)).get("maneuvers")) {
+            Map<?, ?> m = (Map<?, ?>) o;
+            double km = ((Number) m.get("length")).doubleValue();
+            String dist = km >= 1 ? String.format(Locale.ROOT, " (%.1f km)", km) : km > 0 ? " (" + Math.round(km * 1000) + " m)" : "";
+            pasos.add(str(m.get("instruction")).replaceAll("\\.$", "") + dist);
+        }
+        return new Ruta(((Number) total.get("length")).doubleValue(), ((Number) total.get("time")).doubleValue() / 60, pasos, true);
     }
 
     /** Ruta de OSRM con indicaciones en español; si OSRM falla, distancia en línea recta y sin pasos. */

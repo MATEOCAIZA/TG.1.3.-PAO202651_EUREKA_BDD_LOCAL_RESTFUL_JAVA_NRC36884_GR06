@@ -19,4 +19,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-// Sin dependencias: solo el SDK de Android (HttpURLConnection + org.json).
+
+// Solo el lector QR con cámara (ZXing); lo demás usa el SDK de Android.
+dependencies {
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'androidx.core:core:1.13.1' // la usa el lector y no la trae: sin ella la cámara cierra la app
+}

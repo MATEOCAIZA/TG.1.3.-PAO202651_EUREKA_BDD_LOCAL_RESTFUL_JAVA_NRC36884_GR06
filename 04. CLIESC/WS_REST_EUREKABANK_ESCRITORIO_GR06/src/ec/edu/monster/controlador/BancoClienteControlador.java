@@ -10,7 +10,7 @@ import org.json.JSONObject;
 public class BancoClienteControlador {
 
     // IP:puerto del servidor REST; se cambia con -Dservidor=IP:8080 al ejecutar
-    public static final String SERVIDOR = System.getProperty("servidor", "172.20.10.2:8080");
+    public static final String SERVIDOR = System.getProperty("servidor", "localhost:8080");
 
     private final String BASE_URL =
             "http://" + SERVIDOR + "/WS_EurekaBank/webresources/coreBancario";

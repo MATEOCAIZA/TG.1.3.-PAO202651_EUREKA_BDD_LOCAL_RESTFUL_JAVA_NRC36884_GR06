@@ -207,14 +207,30 @@ public final class ConsolaMashup {
         }
         Mashup.Agencia destino = elegir(orden, "Agencia para ver la ruta (Enter para volver)");
         if (destino == null) return;
-        MashupApis.Ruta r = MashupApis.ruta(lat, lon, destino.latitud, destino.longitud);
-        titulo("Ruta a " + destino.nombre);
-        if (!r.exacta) {
-            aviso(String.format(Locale.ROOT, "El servicio de rutas no respondió. Distancia en línea recta: %.1f km", r.distanciaKm));
+        java.util.Map<String, MashupApis.Ruta> rutas = MashupApis.rutas(lat, lon, destino.latitud, destino.longitud);
+        titulo("Rutas a " + destino.nombre);
+        List<String> tipos = new ArrayList<>(rutas.keySet());
+        if (!rutas.get(tipos.get(0)).exacta) {
+            aviso(String.format(Locale.ROOT, "El servicio de rutas no respondió. Distancia en línea recta: %.1f km", rutas.get(tipos.get(0)).distanciaKm));
             return;
         }
-        ok(String.format(Locale.ROOT, "%.1f km · %.0f min en auto", r.distanciaKm, r.minutos));
-        for (int i = 0; i < r.pasos.size(); i++) linea((i + 1) + ". " + r.pasos.get(i));
+        for (int i = 0; i < tipos.size(); i++) {
+            MashupApis.Ruta x = rutas.get(tipos.get(i));
+            linea(String.format(Locale.ROOT, "[%d] %-11s %6.1f km · %.0f min en auto", i + 1, tipos.get(i), x.distanciaKm, x.minutos));
+        }
+        if (tipos.size() < 3) aviso("No se pudieron calcular los otros tipos de ruta.");
+        while (true) {
+            String t2 = pedir("Ruta para ver las indicaciones (Enter para volver)");
+            if (t2.isEmpty()) return;
+            if (!t2.matches("[1-" + tipos.size() + "]")) {
+                error("Número fuera de la lista.");
+                continue;
+            }
+            String tipo = tipos.get(Integer.parseInt(t2) - 1);
+            MashupApis.Ruta r = rutas.get(tipo);
+            ok(String.format(Locale.ROOT, "%s: %.1f km · %.0f min", tipo, r.distanciaKm, r.minutos));
+            for (int i = 0; i < r.pasos.size(); i++) linea((i + 1) + ". " + r.pasos.get(i));
+        }
     }
 
     private Mashup.Agencia elegir(List<Mashup.Agencia> lista, String p) {
