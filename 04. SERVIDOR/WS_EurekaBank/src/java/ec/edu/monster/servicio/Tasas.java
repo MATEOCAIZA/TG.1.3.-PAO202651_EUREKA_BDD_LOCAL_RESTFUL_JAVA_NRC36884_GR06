@@ -78,18 +78,16 @@ final class Tasas {
         }
     }
 
-    /** Deja en auditoria el cambio de divisa de una transferencia, dentro de su misma transacción. */
-    static void registrar(Connection cn, String empleado, String origen, String destino, double enviado, double recibido)
+    /**
+     * Anota el cambio de divisa en auditoria, dentro de la misma transacción. Guarda el número de los dos movimientos
+     * ("cuenta#n|cuenta#n|texto") para que la lista de movimientos lo muestre.
+     */
+    static void registrar(Connection cn, String usuario, String cuentaA, int movA, String cuentaB, int movB, String cambio)
             throws SQLException {
-        String de = moneda(cn, origen), a = moneda(cn, destino);
-        if (de.equals(a)) {
-            return;
-        }
         try (PreparedStatement ps = cn.prepareStatement(
                 "INSERT INTO auditoria (usuario, accion, detalle) VALUES (?, 'CAMBIO_DIVISA', ?)")) {
-            ps.setString(1, empleado);
-            ps.setString(2, String.format(java.util.Locale.ROOT, "Transferencia %s a %s: %.2f %s = %.2f %s",
-                    origen, destino, enviado, de, recibido, a));
+            ps.setString(1, usuario);
+            ps.setString(2, cuentaA + "#" + movA + "|" + cuentaB + "#" + movB + "|" + cambio);
             ps.executeUpdate();
         }
     }

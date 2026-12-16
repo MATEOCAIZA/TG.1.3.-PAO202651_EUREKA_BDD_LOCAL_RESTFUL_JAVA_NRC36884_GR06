@@ -293,6 +293,10 @@ public class MashupService {
                 cambio = " Se descontaron " + descuento + " " + moneda + " (1 USD = " + tasa.toPlainString() + " " + moneda + ").";
             }
             auditar(cn, canal, "PAGO_QR", referencia + " USD " + importe + cambio);
+            if (convierte) {
+                Tasas.registrar(cn, canal, cuentaOrigen, origen.contador, receptora, destino.contador,
+                        descuento + " " + moneda + " = " + importe + " USD");
+            }
             cn.commit();
             return new ResultadoPago(true, "Pago realizado." + cambio, referencia, origen.saldo.doubleValue());
         } catch (Rechazo r) {
@@ -383,6 +387,10 @@ public class MashupService {
                 ps.executeUpdate();
             }
             auditar(cn, usuario, "REVERSO_PAGO_QR", referencia + " (" + canal + ")");
+            if (!DOLARES.equals(cliente.moneda)) {
+                Tasas.registrar(cn, usuario, receptora, comercio.contador, origenCta, cliente.contador,
+                        importe + " USD = " + devuelto + " " + Tasas.iso(cliente.moneda));
+            }
             cn.commit();
             return new ResultadoPago(true, "Pago reversado.", referencia, cliente.saldo.doubleValue());
         } catch (Rechazo r) {

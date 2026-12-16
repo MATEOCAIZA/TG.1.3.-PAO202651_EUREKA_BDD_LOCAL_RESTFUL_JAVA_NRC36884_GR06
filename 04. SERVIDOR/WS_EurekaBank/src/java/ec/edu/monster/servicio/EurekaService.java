@@ -31,7 +31,10 @@ public class EurekaService {
                 + " m.dtt_movifecha fecha, "
                 + " CONCAT(t.vch_tipodescripcion, CASE WHEN m.chr_cuenreferencia IS NULL THEN '' "
                 + " WHEN t.vch_tipoaccion = 'SALIDA' THEN CONCAT(' a ', m.chr_cuenreferencia) "
-                + " ELSE CONCAT(' de ', m.chr_cuenreferencia) END) tipo, "
+                + " ELSE CONCAT(' de ', m.chr_cuenreferencia) END, "
+                + " COALESCE((SELECT CONCAT(' (', SUBSTRING_INDEX(a.detalle, '|', -1), ')') FROM auditoria a "
+                + " WHERE a.accion = 'CAMBIO_DIVISA' AND a.detalle LIKE CONCAT('%', m.chr_cuencodigo, '#', m.int_movinumero, '|%') "
+                + " LIMIT 1), '')) tipo, "
                 + " t.vch_tipoaccion accion, "
                 + " m.dec_moviimporte importe, "
                 + " m.chr_cuenreferencia referencia "
@@ -312,7 +315,11 @@ public class EurekaService {
             pstm.executeUpdate();
             pstm.close();
 
-            Tasas.registrar(cn, codEmp, cuentaOrigen, cuentaDestino, importe, recibido);
+            if (recibido != importe) {
+                Tasas.registrar(cn, codEmp, cuentaOrigen, contOrigen, cuentaDestino, contDestino,
+                        String.format(java.util.Locale.ROOT, "%.2f %s = %.2f %s", importe,
+                                Tasas.moneda(cn, cuentaOrigen), recibido, Tasas.moneda(cn, cuentaDestino)));
+            }
             cn.commit();
         } catch (SQLException e) {
             try {
